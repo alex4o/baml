@@ -1,6 +1,10 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { Baml225Parser } = require("./baml-0.225.0.android-arm64.node");
+const path = require("node:path");
+const addonPath = process.env.BAML_ADDON_PATH
+  ? path.resolve(process.env.BAML_ADDON_PATH)
+  : path.join(__dirname, "baml-0.225.0.android-arm64.node");
+const { Baml225Parser } = require(addonPath);
 const contract = `
 enum ScoutStatus {
   FOUND
