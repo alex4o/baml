@@ -1,0 +1,13 @@
+incremental_rebuild_s=5
+commit=da2a673b52dceea8bc592462ab3b0ba2d965f65e
+binary_bytes=6139696
+peak_target_k=649359
+peak_cache_k=195737
+min_available_k_during_build=5843892
+checkout_peak=17M
+initial_cargo_reported_build=5m50s
+  Class:                             ELF64
+  Type:                              DYN (Shared object file)
+  Machine:                           AArch64
+
+final_binary_bytes=6165096
