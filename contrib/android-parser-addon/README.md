@@ -1,45 +1,97 @@
-# Experimental BAML 0.225.0 Android ARM64 parser addon
+# Exact BAML 0.225.0 parser addon for Termux
 
-This is an **unofficial, parser-only** Node N-API addon for Termux/Android ARM64. It is not a drop-in replacement for the complete `@boundaryml/baml` package.
+This directory documents publishing the **unofficial, parser-only** Android ARM64 N-API addon. It is not a generated BAML client or a replacement for `@boundaryml/baml`. The wrapper directly uses exact upstream SAP internals: BAML's JSONish parser, schema-aligned coercion, and output-format renderer.
 
-It wraps the exact BAML v0.225.0 JSONish parser, schema-aligned coercion, and output-format renderer from upstream commit `da2a673b52dceea8bc592462ab3b0ba2d965f65e`.
+## Pinned source and API
 
-## API
+- BAML tag/version: `0.225.0`
+- Exact commit: `da2a673b52dceea8bc592462ab3b0ba2d965f65e`
+- Artifact: `baml-0.225.0.android-arm64.node`
+- Retained wrapper: `../exact-addon-src/`
+- Verification test: `../test-exact-addon.js`
+- Workspace-only patch: `../upstream-workspace-sparse.patch`
+- Build evidence: `../exact-build.log`, `../exact-build-facts.txt`
 
 ```js
 const { Baml225Parser } = require('./baml-0.225.0.android-arm64.node');
 const parser = new Baml225Parser();
-
-const promptSchema = parser.outputFormat(bamlSource, 'Scout');
-const typed = parser.parseFunction(bamlSource, 'Scout', rawModelOutput);
-const extracted = parser.parseRaw(rawModelOutput);
+parser.outputFormat(source, functionName);
+parser.parseFunction(source, functionName, rawModelOutput);
+parser.parseRaw(rawModelOutput);
 ```
 
-- `outputFormat(source, functionName)` renders the compact BAML schema used in prompts.
-- `parseFunction(source, functionName, raw)` performs exact JSONish parsing and schema-aligned coercion.
-- `parseRaw(raw)` performs raw JSONish extraction without schema coercion.
+`outputFormat` and `parseFunction` use the same BAML function return type. `parseRaw` only performs JSONish extraction.
 
-## Build
+## Exact Termux build
 
-The wrapper depends on a sparse checkout of BAML at the pinned upstream commit. Place this directory beside `upstream-baml/`, apply `upstream-workspace-sparse.patch` to the sparse workspace if required, then run:
+Prerequisites on an AArch64 Termux host:
 
 ```sh
-cargo build --release
-cp target/release/libbaml_exact_addon.so baml-0.225.0.android-arm64.node
-node test-exact-addon.js
+pkg install git rust nodejs-lts binutils coreutils
+cd ~/src/pi-extensions/spikes/baml-final-parser
+chmod +x publish/build-termux.sh
+./publish/build-termux.sh
 ```
 
-Build host used for the release artifact:
+The executable script performs these exact operations:
 
-- Android 14, AArch64, Termux
-- Node v26.2.0
-- rustc 1.97.1 (`aarch64-linux-android` host)
-- cargo 1.97.1
+1. shallow, blob-filtered clone of tag `0.225.0`, then verifies/checks out commit `da2a673b52dceea8bc592462ab3b0ba2d965f65e`;
+2. cone sparse checkout of only the dependency paths observed in `exact-build.log`:
 
-## Provenance
+   ```text
+   engine/bstd
+   engine/baml-compiler
+   engine/baml-ids
+   engine/baml-rpc
+   engine/baml-viz-events
+   engine/baml-vm
+   engine/baml-lib/ast
+   engine/baml-lib/baml-core
+   engine/baml-lib/baml-derive
+   engine/baml-lib/baml-types
+   engine/baml-lib/diagnostics
+   engine/baml-lib/jinja
+   engine/baml-lib/jinja-runtime
+   engine/baml-lib/jsonish
+   engine/baml-lib/llm-client
+   engine/baml-lib/parser-database
+   engine/baml-lib/prompt-parser
+   engine/vendored/minijinja
+   engine/vendored/minijinja-contrib
+   ```
 
-- BAML version: 0.225.0
-- Upstream commit: `da2a673b52dceea8bc592462ab3b0ba2d965f65e`
-- License: follows the upstream BAML source and this repository; see the repository license.
+   Cone mode also materializes the parent `engine/Cargo.toml` and `engine/Cargo.lock` files needed by Cargo.
+3. applies `upstream-workspace-sparse.patch`, which only narrows workspace membership for sparse operation; it does not modify parser/runtime sources;
+4. refuses to build unless `rustc 1.97.1` commit `8bab26f4f68e0e26f0bb7960be334d5b520ea452` and `cargo 1.97.1` commit `c980f4866141969fab6254a680546a277789d6f0` both report host `aarch64-linux-android`, then runs `CARGO_TARGET_DIR=../target cargo build --release --locked` from `exact-addon-src`;
+5. uses `readelf` (not the unavailable Termux `file` command) to require an ELF64/AArch64 shared object, installs it to a temporary same-directory candidate, byte-compares and tests that candidate via `BAML_ADDON_PATH`, and requires SHA-256 `fd9c68974a9129b0fec1e895cbc2a6af282d22cc1c045cf3cd5291b7073bfc44`;
+6. only after every candidate check succeeds, atomically renames it over the published artifact and verifies the published digest again. A failure leaves the prior artifact untouched;
+7. checks every external command it uses, monitors free space and checkout/target sizes in `build-termux-monitor.log`, stops Cargo below 500 MiB free, and removes guarded candidate/`target/`/`upstream-baml/` paths on success or failure.
 
-The release asset SHA-256 is published alongside the binary.
+Set `MIN_FREE_KB` to raise the free-space floor. For debugging only, `KEEP_BUILD_DIRS=1 ./publish/build-termux.sh` retains checkout and target; otherwise cleanup is automatic and guarded to paths below the spike directory.
+
+Equivalent pinned commands are embodied in the script (use the script to avoid omissions):
+
+```sh
+git clone --depth 1 --filter=blob:none --no-checkout --branch 0.225.0 \
+  https://github.com/BoundaryML/baml.git upstream-baml
+git -C upstream-baml sparse-checkout init --cone
+git -C upstream-baml sparse-checkout set engine/bstd engine/baml-compiler engine/baml-ids engine/baml-rpc engine/baml-viz-events engine/baml-vm engine/baml-lib/ast engine/baml-lib/baml-core engine/baml-lib/baml-derive engine/baml-lib/baml-types engine/baml-lib/diagnostics engine/baml-lib/jinja engine/baml-lib/jinja-runtime engine/baml-lib/jsonish engine/baml-lib/llm-client engine/baml-lib/parser-database engine/baml-lib/prompt-parser engine/vendored/minijinja engine/vendored/minijinja-contrib
+git -C upstream-baml checkout --detach da2a673b52dceea8bc592462ab3b0ba2d965f65e
+git -C upstream-baml apply "$PWD/upstream-workspace-sparse.patch"
+CARGO_TARGET_DIR="$PWD/target" cargo build --release --locked --manifest-path exact-addon-src/Cargo.toml
+candidate=$(mktemp "$PWD/.baml-0.225.0.candidate.XXXXXX")
+install -m 755 target/release/libbaml_exact_addon.so "$candidate"
+BAML_ADDON_PATH="$candidate" node test-exact-addon.js
+test "$(sha256sum "$candidate" | awk '{print $1}')" = fd9c68974a9129b0fec1e895cbc2a6af282d22cc1c045cf3cd5291b7073bfc44
+mv -f "$candidate" baml-0.225.0.android-arm64.node
+```
+
+## Published artifact
+
+The retained production artifact is 6,165,096 bytes with SHA-256:
+
+```text
+fd9c68974a9129b0fec1e895cbc2a6af282d22cc1c045cf3cd5291b7073bfc44
+```
+
+Build host recorded for it: Android 14 AArch64/Termux, Node v26.2.0, rustc/cargo 1.97.1 (`aarch64-linux-android`). The exact rustc/cargo release, commit hashes, and host accepted for this checksum are enforced by the script as listed above; a different toolchain requires a deliberate checksum/toolchain update. The script verifies rather than merely prints the expected digest.
