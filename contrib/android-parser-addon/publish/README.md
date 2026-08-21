@@ -6,14 +6,14 @@ This directory documents publishing the **unofficial, parser-only** Android ARM6
 
 - BAML tag/version: `0.225.0`
 - Exact commit: `da2a673b52dceea8bc592462ab3b0ba2d965f65e`
-- Artifact: `baml-0.225.0.android-arm64.node`
+- Artifacts: `baml-0.225.0.android-arm64.node`, `baml-0.225.0.darwin-arm64.node`
 - Retained wrapper: `../exact-addon-src/`
 - Verification test: `../test-exact-addon.js`
 - Workspace-only patch: `../upstream-workspace-sparse.patch`
 - Build evidence: `../exact-build.log`, `../exact-build-facts.txt`
 
 ```js
-const { Baml225Parser } = require('./baml-0.225.0.android-arm64.node');
+const { Baml225Parser } = require('./baml-0.225.0.darwin-arm64.node'); // or .android-arm64.node
 const parser = new Baml225Parser();
 parser.outputFormat(source, functionName);
 parser.parseFunction(source, functionName, rawModelOutput);
@@ -96,3 +96,28 @@ fd9c68974a9129b0fec1e895cbc2a6af282d22cc1c045cf3cd5291b7073bfc44
 ```
 
 Build host recorded for it: Android 14 AArch64/Termux, Node v26.2.0, rustc/cargo 1.97.1 (`aarch64-linux-android`). The exact rustc/cargo release, commit hashes, and host accepted for this checksum are enforced by the script as listed above; a different toolchain requires a deliberate checksum/toolchain update. The script verifies rather than merely prints the expected digest.
+
+## Exact macOS ARM64 build
+
+Prerequisites on an Apple Silicon macOS host: `rustup default 1.95.0`, Node, and the Command Line Tools (`git`, `file`, `shasum`).
+
+```sh
+cd /path/to/baml/contrib/android-parser-addon
+./publish/build-darwin.sh
+```
+
+The script performs the same pinned clone, sparse checkout, workspace patch, and `cargo build --release --locked` as the Termux script, then verifies `Mach-O 64-bit dynamically linked shared library arm64`, tests a temporary `.node` candidate through `BAML_ADDON_PATH`, and reports its digest.
+
+Two platform differences:
+
+- `RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup"` is required. A Mach-O `cdylib` must resolve the `napi_*` symbols against the hosting Node process at load time; ELF cdylibs allow them to stay undefined without a flag.
+- The digest is reported, not enforced. Release builds embed the checkout path, so rebuilds at the same path are byte-identical while another location produces another digest. Whatever loads the addon must pin the digest it actually received.
+
+Published macOS artifact: 5,842,128 bytes, built at `/Volumes/Projects/baml/contrib/android-parser-addon`.
+
+```text
+ca03bb86decb87841e9e136062a46ece5dafb67eb56f2bbd24fd6083828da253
+```
+
+Recorded host: macOS 26.6 (25G72) arm64, Node v26.7.0, rustc/cargo 1.95.0 (`aarch64-apple-darwin`). See `../exact-build-facts-darwin.txt`.
+

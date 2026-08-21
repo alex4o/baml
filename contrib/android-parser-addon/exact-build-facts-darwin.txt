@@ -1,0 +1,12 @@
+commit=da2a673b52dceea8bc592462ab3b0ba2d965f65e
+target=darwin-arm64
+final_binary_bytes=5842128
+sha256=ca03bb86decb87841e9e136062a46ece5dafb67eb56f2bbd24fd6083828da253
+clean_build_s=24
+host=macOS 26.6 (25G72) arm64
+node=v26.7.0
+rustc=1.95.0 (59807616e1fa2540724bfbac14d7976d7e4a3860) host aarch64-apple-darwin
+cargo=1.95.0 (f2d3ce0bd7f24a49f8f72d9000448f8838c4e850) host aarch64-apple-darwin
+rustflags=-C link-arg=-undefined -C link-arg=dynamic_lookup
+mach_o=Mach-O 64-bit dynamically linked shared library arm64
+digest_stability=identical across rebuilds at the same checkout path; the path is embedded, so another location yields another digest
